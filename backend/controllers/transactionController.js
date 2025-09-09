@@ -328,7 +328,7 @@ const createBulkTransactions = async (req, res) => {
       message: 'Error creating transactions'
     });
   }
-});
+};
 
 module.exports = {
   getTransactions,

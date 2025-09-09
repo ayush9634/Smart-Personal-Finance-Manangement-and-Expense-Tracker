@@ -6,6 +6,7 @@ const Goal = require('../models/Goal');
 
 require('dotenv').config();
 
+// MongoDB connection
 const connectDB = async () => {
   try {
     await mongoose.connect(process.env.MONGO_URI);
@@ -22,101 +23,73 @@ const seedData = async () => {
     await User.deleteMany({});
     await Transaction.deleteMany({});
     await Goal.deleteMany({});
-
     console.log('🗑️  Cleared existing data');
 
-    // Create sample users
+    // Create sample users with hashed passwords
     const users = [
       {
         username: 'ayush',
         email: 'ayush@example.com',
-        password: '123456',
+        password: await bcrypt.hash('123456', 10),
         phone: '+91-9876543210',
         address: 'Mumbai, Maharashtra, India'
       },
       {
         username: 'john_doe',
         email: 'john@example.com',
-        password: 'password123',
+        password: await bcrypt.hash('password123', 10),
         phone: '+1-555-0123',
         address: 'New York, NY, USA'
       },
       {
         username: 'sarah_smith',
         email: 'sarah@example.com',
-        password: 'mypassword',
+        password: await bcrypt.hash('mypassword', 10),
         phone: '+44-20-7946-0958',
         address: 'London, UK'
       }
     ];
 
-    const createdUsers = [];
-    for (const userData of users) {
-      const user = new User(userData);
-      await user.save();
-      createdUsers.push(user);
-    }
-
+    const createdUsers = await User.insertMany(users);
     console.log('👥 Created sample users');
 
-    // Sample transaction categories
+    // Transaction categories
     const expenseCategories = [
       'Food & Dining', 'Transportation', 'Shopping', 'Entertainment',
       'Bills & Utilities', 'Healthcare', 'Education', 'Travel',
       'Groceries', 'Gas', 'Coffee', 'Movies', 'Gym', 'Books'
     ];
-
     const incomeCategories = [
       'Salary', 'Freelancing', 'Business', 'Investment Returns',
       'Rental Income', 'Bonus', 'Side Hustle', 'Gift'
     ];
 
-    // Create sample transactions for each user
+    // Create sample transactions
     const transactions = [];
     for (const user of createdUsers) {
-      // Generate transactions for the last 6 months
       const startDate = new Date();
       startDate.setMonth(startDate.getMonth() - 6);
 
       for (let i = 0; i < 50; i++) {
-        const isIncome = Math.random() > 0.7; // 30% chance of income
-        const category = isIncome 
+        const isIncome = Math.random() > 0.7; // 30% chance income
+        const category = isIncome
           ? incomeCategories[Math.floor(Math.random() * incomeCategories.length)]
           : expenseCategories[Math.floor(Math.random() * expenseCategories.length)];
 
-        const amount = isIncome 
-          ? Math.floor(Math.random() * 5000) + 1000 // Income: 1000-6000
-          : Math.floor(Math.random() * 500) + 50;   // Expense: 50-550
+        const amount = isIncome
+          ? Math.floor(Math.random() * 5000) + 1000
+          : Math.floor(Math.random() * 500) + 50;
 
         const randomDate = new Date(
           startDate.getTime() + Math.random() * (Date.now() - startDate.getTime())
         );
-
-        const descriptions = {
-          'Food & Dining': ['Lunch at restaurant', 'Dinner with friends', 'Pizza delivery', 'Food court meal'],
-          'Transportation': ['Uber ride', 'Bus fare', 'Gas refill', 'Car maintenance'],
-          'Shopping': ['Clothing purchase', 'Electronics', 'Home goods', 'Online shopping'],
-          'Entertainment': ['Movie tickets', 'Concert', 'Gaming', 'Streaming subscription'],
-          'Bills & Utilities': ['Electricity bill', 'Internet bill', 'Phone bill', 'Water bill'],
-          'Healthcare': ['Doctor visit', 'Medicines', 'Health checkup', 'Dental care'],
-          'Education': ['Course fee', 'Books', 'Online learning', 'Workshop'],
-          'Travel': ['Flight tickets', 'Hotel booking', 'Travel insurance', 'Local transport'],
-          'Groceries': ['Weekly groceries', 'Vegetables', 'Fruits', 'Household items'],
-          'Salary': ['Monthly salary', 'Overtime pay', 'Performance bonus'],
-          'Freelancing': ['Client project', 'Consultation fee', 'Design work'],
-          'Business': ['Business income', 'Product sales', 'Service revenue'],
-          'Investment Returns': ['Stock dividends', 'Mutual fund returns', 'Bond interest']
-        };
-
-        const possibleDescriptions = descriptions[category] || [`${category} expense`, `${category} payment`];
-        const description = possibleDescriptions[Math.floor(Math.random() * possibleDescriptions.length)];
 
         transactions.push({
           userId: user._id,
           amount,
           type: isIncome ? 'income' : 'expense',
           category,
-          description,
+          description: `${category} transaction`,
           date: randomDate
         });
       }
@@ -129,30 +102,34 @@ const seedData = async () => {
     const goals = [
       {
         userId: createdUsers[0]._id,
-        productName: 'iPhone 15 Pro',
-        productCost: 120000,
-        targetDate: new Date(Date.now() + 6 * 30 * 24 * 60 * 60 * 1000), // 6 months from now
+        name: 'iPhone 15 Pro',
+        targetAmount: 120000,
+        currentAmount: 20000,
+        targetDate: new Date(Date.now() + 6 * 30 * 24 * 60 * 60 * 1000),
         status: 'active'
       },
       {
         userId: createdUsers[0]._id,
-        productName: 'MacBook Pro',
-        productCost: 200000,
-        targetDate: new Date(Date.now() + 12 * 30 * 24 * 60 * 60 * 1000), // 12 months from now
+        name: 'MacBook Pro',
+        targetAmount: 200000,
+        currentAmount: 50000,
+        targetDate: new Date(Date.now() + 12 * 30 * 24 * 60 * 60 * 1000),
         status: 'active'
       },
       {
         userId: createdUsers[1]._id,
-        productName: 'Car Down Payment',
-        productCost: 500000,
-        targetDate: new Date(Date.now() + 18 * 30 * 24 * 60 * 60 * 1000), // 18 months from now
+        name: 'Car Down Payment',
+        targetAmount: 500000,
+        currentAmount: 100000,
+        targetDate: new Date(Date.now() + 18 * 30 * 24 * 60 * 60 * 1000),
         status: 'active'
       },
       {
         userId: createdUsers[2]._id,
-        productName: 'Vacation to Europe',
-        productCost: 300000,
-        targetDate: new Date(Date.now() + 8 * 30 * 24 * 60 * 60 * 1000), // 8 months from now
+        name: 'Vacation to Europe',
+        targetAmount: 300000,
+        currentAmount: 75000,
+        targetDate: new Date(Date.now() + 8 * 30 * 24 * 60 * 60 * 1000),
         status: 'active'
       }
     ];
@@ -160,6 +137,7 @@ const seedData = async () => {
     await Goal.insertMany(goals);
     console.log('🎯 Created sample goals');
 
+    // Done
     console.log('\n✅ Seeding completed successfully!');
     console.log('\n📋 Sample User Credentials:');
     console.log('Email: ayush@example.com | Password: 123456');
@@ -173,7 +151,6 @@ const seedData = async () => {
   }
 };
 
-// Run the seeding
 const runSeeding = async () => {
   await connectDB();
   await seedData();
